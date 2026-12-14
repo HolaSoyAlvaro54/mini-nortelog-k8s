@@ -1,0 +1,12 @@
+# Configuración de gitleaks para mini-nortelog-k8s.
+# Se heredan todas las reglas por defecto y solo se excluyen los ficheros
+# que contienen credenciales de ejemplo a propósito.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Credenciales de ejemplo y evidencias documentadas"
+paths = [
+  '''.env.example''',
+  '''docs/''',
+]

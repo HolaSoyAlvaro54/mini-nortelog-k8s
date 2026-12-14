@@ -1,0 +1,18 @@
+# Credenciales reales: nunca al repositorio
+.env
+.env.*
+!.env.example
+
+# Kubeconfig generado por k3d (contiene credenciales de administrador)
+kubeconfig
+kubeconfig.yaml
+*.kubeconfig
+.kube/
+config
+
+# Volcados y temporales
+*.log
+.images/
+*.tmp
+backup-*.sql
+.DS_Store
