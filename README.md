@@ -9,4 +9,7 @@ cp .env.example .env
 make cluster secret deploy test
 ```
 
-La documentación completa está en preparación.
+[![CI](https://github.com/HolaSoyAlvaro54/mini-nortelog-k8s/actions/workflows/ci.yml/badge.svg)](https://github.com/HolaSoyAlvaro54/mini-nortelog-k8s/actions/workflows/ci.yml)
+
+La pipeline valida los manifiestos y despliega el proyecto en un clúster k3d
+limpio en cada push y en cada Pull Request.
