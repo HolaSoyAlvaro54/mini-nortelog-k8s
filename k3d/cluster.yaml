@@ -1,0 +1,42 @@
+# Definición declarativa del clúster de k3d que ejecuta mini-nortelog.
+#
+#   k3d cluster create --config k3d/cluster.yaml
+#
+# Formato del fichero: https://k3d.io/v5.9.0/usage/configfile/
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+
+metadata:
+  name: mini-nortelog
+
+# 1 server (control-plane) y 2 agents (workers) para poder probar
+# la caída de un nodo sin tumbar el clúster.
+servers: 1
+agents: 2
+
+# Versión de K3s fijada: el clúster es siempre idéntico, sin importar
+# qué versión sea la "última" el día que alguien clone el repositorio.
+image: rancher/k3s:v1.35.5-k3s1
+
+# El puerto 8080 del equipo se publica en el puerto 80 del loadbalancer
+# de k3d (el proxy que hay delante de Traefik).
+ports:
+  - port: 8080:80
+    nodeFilters:
+      - loadbalancer
+
+options:
+  # Límites de ficheros abiertos de los contenedores que hacen de nodo.
+  # El valor por defecto (1024) se queda corto para containerd cuando el nodo
+  # se reinicia: el CRI no arranca ("too many open files").
+  runtime:
+    ulimits:
+      - name: nofile
+        soft: 65536
+        hard: 65536
+  k3d:
+    wait: true
+    timeout: "180s"
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
