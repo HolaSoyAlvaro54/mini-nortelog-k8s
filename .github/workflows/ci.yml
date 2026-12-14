@@ -1,0 +1,104 @@
+name: CI
+
+# En cada push a main y en cada Pull Request:
+#   1. validar   → yamllint, kubeconform y gitleaks
+#   2. desplegar → clúster k3d real, despliegue y comprobación de las 3 URLs
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLUSTER: mini-nortelog
+  K3D_VERSION: v5.9.0
+  KUBECTL_VERSION: v1.35.5
+  KUBECONFORM_VERSION: v0.6.7
+  GITLEAKS_VERSION: 8.21.2
+  YAMLLINT_VERSION: 1.35.1
+
+jobs:
+  validar:
+    name: validar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # necesario para que gitleaks revise todo el historial
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: yamllint
+        run: |
+          pip install --quiet "yamllint==${YAMLLINT_VERSION}"
+          yamllint -c .yamllint.yml .
+
+      - name: kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /tmp kubeconform
+          /tmp/kubeconform -strict -summary -ignore-missing-schemas \
+            $(find k8s -type f -name '*.yaml')
+
+      - name: gitleaks
+        run: |
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --verbose
+
+      - name: Etiquetas e imágenes con versión fija
+        run: ./scripts/check-labels.sh
+
+  desplegar:
+    name: desplegar en k3d
+    needs: validar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar k3d
+        run: |
+          curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG="${K3D_VERSION}" bash
+          k3d version
+
+      - name: Instalar kubectl
+        run: |
+          curl -fsSLo /tmp/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+          chmod +x /tmp/kubectl
+          sudo mv /tmp/kubectl /usr/local/bin/kubectl
+          kubectl version --client
+
+      - name: Crear el clúster con k3d/cluster.yaml
+        run: k3d cluster create --config k3d/cluster.yaml
+
+      - name: Crear el Secret a partir de .env.example
+        run: make secret ENV_FILE=.env.example
+
+      - name: Desplegar y esperar a que todo esté listo
+        run: make deploy
+
+      - name: Comprobar que las 3 URLs responden
+        run: make test
+
+      - name: Estado del clúster
+        if: always()
+        run: |
+          kubectl -n mini-nortelog get pods -o wide || true
+          kubectl -n mini-nortelog get svc,ingress || true
+
+      - name: Borrar el clúster
+        if: always()
+        run: k3d cluster delete "${CLUSTER}"
