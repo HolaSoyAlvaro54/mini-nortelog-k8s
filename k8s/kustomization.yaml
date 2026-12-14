@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Todos los objetos se crean en el namespace mini-nortelog.
+namespace: mini-nortelog
+
+resources:
+  - namespace.yaml
+  - web
