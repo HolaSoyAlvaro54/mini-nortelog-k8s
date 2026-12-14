@@ -1,0 +1,18 @@
+# K3s instala Traefik con un HelmChart. Con este HelmChartConfig se fija el
+# controlador de Ingress al nodo server para que la web y Envíos sigan
+# respondiendo si cae un agent (ver docs/pruebas.md, prueba 5).
+#
+# Se aplica con "make deploy" (kubectl apply -k k8s/system/) porque vive en
+# kube-system y no debe entrar en el namespace mini-nortelog.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+  labels:
+    app: traefik
+    part-of: mini-nortelog
+spec:
+  valuesContent: |-
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: "true"
